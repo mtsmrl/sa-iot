@@ -1,0 +1,125 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+#define trigPin 9
+#define echoPin 10
+#define ledVerde 8
+#define ledAmarelo 7
+#define ledVermelho 13
+
+long duration;
+float dist;
+int level = 0;
+int buzzer = 3;
+
+// Potenciômetro
+int potPin = A0;       // <<< POTENCIÔMETRO
+bool somAtivo = true;  // variável que decide se buzzer toca
+
+// Caixa de água com 15 cm de altura
+const int dist_min = 1;   
+const int dist_max = 15;
+
+float UltrasonicDistance() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  duration = pulseIn(echoPin, HIGH, 30000);
+  if (duration == 0) return 999;
+
+  return duration * 0.034 / 2;
+}
+
+void setup() {
+  Serial.begin(9600);
+
+  lcd.init();
+  lcd.backlight();
+  delay(1000);
+
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  pinMode(ledVerde, OUTPUT);
+  pinMode(ledAmarelo, OUTPUT);
+  pinMode(ledVermelho, OUTPUT);
+  pinMode(buzzer, OUTPUT);
+
+  pinMode(potPin, INPUT);
+}
+
+void loop() {
+
+  // Lê o potenciômetro (0 a 1023)
+  int leituraPot = analogRead(potPin);
+
+  // Se o potenciômetro estiver abaixo de 200, som é cortado
+  somAtivo = (leituraPot > 200);
+
+  dist = UltrasonicDistance();
+
+  level = map(dist, dist_min, dist_max, 100, 0);
+  level = constrain(level, 0, 100);
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Nivel: ");
+  lcd.print(level);
+  lcd.print("%");
+
+  lcd.setCursor(0, 1);
+
+  // ESTADO URGENTE
+  if (level < 25) {
+    lcd.print("Estado: URGENTE!");
+    digitalWrite(ledVermelho, HIGH);
+    digitalWrite(ledAmarelo, LOW);
+    digitalWrite(ledVerde, LOW);
+
+    if (somAtivo) {
+      tone(buzzer, 2000);   // apito contínuo
+    } else {
+      noTone(buzzer);       // mute
+    }
+  }
+
+  // ESTADO BAIXO
+  else if (level <= 40) {
+    lcd.print("Estado: BAIXO");
+    digitalWrite(ledVermelho, LOW);
+    digitalWrite(ledAmarelo, HIGH);
+    digitalWrite(ledVerde, LOW);
+
+    if (somAtivo) {
+      tone(buzzer, 2000);
+      delay(150);
+      noTone(buzzer);
+    } else {
+      noTone(buzzer);
+    }
+  }
+
+  // ESTADO ADEQUADO
+  else {
+    lcd.print("Estado: ADEQUADO");
+    digitalWrite(ledVermelho, LOW);
+    digitalWrite(ledAmarelo, LOW);
+    digitalWrite(ledVerde, HIGH);
+
+    noTone(buzzer);
+  }
+
+  Serial.print("Distancia: ");
+  Serial.print(dist);
+  Serial.print(" cm | Nivel: ");
+  Serial.print(level);
+  Serial.print("% | Pot: ");
+  Serial.println(leituraPot);
+
+  delay(800);
+}
